@@ -1,6 +1,6 @@
 # DAG Flow
 
-DAG Flow is a simple DAG workflow engine. It aims to provide a flexible scheduling framework for asynchronous tasks. Currently, it is still experimental, so feel free to PR.
+DAG Flow is a simple DAG workflow engine. It aims to provide a flexible, pull-based scheduling framework for asynchronous tasks. Currently, it is still experimental, so feel free to PR.
 
 ## Examples
 
@@ -19,7 +19,7 @@ Assume that there are 3 tasks `A`, `B` and `C`:
   2. Do something with `B`'s output (0 s)
   3. Output
 
-For convenience, assume that these tasks use the type `Bytes` for output:
+For convenience, assume that these tasks use the type `Bytes` for their output:
 
 ```rust
 type Bytes = Vec<u8>;
@@ -100,7 +100,7 @@ impl Task<String, Bytes> for C {
 
 Note that the outputs of `A` and `B` are passed to `C` as inputs via futures. Why is it designed this way?
 
-In fact, such a design allows DAG Flow to run all tasks simultaneously, rather than running tasks in layers according to dependency order. Meanwhile, we can `await` dependent inputs at any time within a task, which means we don't have to break down some cohesive tasks for better concurrency. In most cases, such breakdowns make tasks hard to maintain.
+In fact, such a design allows DAG Flow to run all tasks simultaneously, rather than running tasks in layers according to dependency order. Meanwhile, we can `await` inputs from dependencies at any time within a task, which means we don't have to break down some cohesive tasks for better concurrency. In most cases, such breakdowns make tasks hard to maintain.
 
 After defining these tasks, we can run them through the engine:
 
@@ -149,11 +149,11 @@ The workflow is as follows:
 |  3 s  |              |    Output    |           `await` `B`'s output           |
 |       |              |              | Do something with `B`'s output<br>Output |
 
-So far, everything is fine. The engine can schedule and run tasks in dependency order. But what if there are weak dependencies? Specifically, in the above example, if we are not concerned with `B`'s output, how can we make `C` weakly dependent on `B` while minimizing the impact on concurrency?
+So far, everything is fine. The engine can schedule and run tasks while respecting dependencies. But what if there are weak dependencies? Specifically, in the above example, if we are not concerned with `B`'s output, how can we make `C` weakly dependent on `B` while minimizing the impact on concurrency?
 
-There is obviously a simple solution: add some code to `B` to check whether it is a dependency of `C` in the running workflow. The problem with this solution is that the code added to `B` should logically belong to `C`, and coding in this way may make it hard to decouple tasks.
+Obviously, there is a simple solution: add some code to `B` to check whether it is a dependency of `C` in the running workflow. The problem with this solution is that the code added to `B` should logically belong in `C`, and coding in this way may make tasks hard to decouple.
 
-Is there a better solution? Let's go back to the definition of `C`. `B`'s output is passed to `C` via a future, and this future is actually designed to be `B` itself. In other words, we can let `C` rather than the engine drive `B` to start running.
+Is there a better solution? Let's go back to the definition of `C`. `B`'s output is passed to `C` via a future, and this future is actually designed to be `B` itself. In other words, the scheduling model can be pull-based: we can let `C`, rather than the engine, drive `B` to start running.
 
 To achieve this, we can redefine `B` and `C` as follows:
 
@@ -222,15 +222,15 @@ For the complete example, see [examples/abc.rs](./examples/abc.rs).
 
 ## Issues
 
-### How to `dyn` async traits?
+### How to use `dyn` with async traits?
 
-For this issue, these crates provide some procedural macros:
+For this issue, the following crates provide procedural macros:
 
 - [dtolnay/async-trait](https://github.com/dtolnay/async-trait)
 - [spastorino/dynosaur](https://github.com/spastorino/dynosaur)
 
-DAG Flow is powered by dynosaur, and it has also tried async-trait before.
+DAG Flow uses `dynosaur` and has also tried `async-trait` before.
 
 ### How to handle tasks with different output types?
 
-A common solution is to use serialization/deserialization, but sometimes it can be a bit overkill. In such cases, it may be a good idea to use enums or traits like `std::any::Any`. For more details, see [examples](./examples).
+A common solution is to use serialization/deserialization, but sometimes it can be overkill. In such cases, it may be a good idea to use enums or traits such as `std::any::Any`. For more details, see [examples](./examples).
