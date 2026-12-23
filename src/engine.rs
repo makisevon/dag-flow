@@ -92,8 +92,8 @@ where
         }
 
         graph
-            .iter()
-            .flat_map(|(node, _)| {
+            .keys()
+            .flat_map(|node| {
                 self.tasks
                     .get(node)
                     .filter(|task| task.is_auto())
